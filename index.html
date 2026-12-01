@@ -1,0 +1,83 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Scanner</title>
+<style>html,body{margin:0;background:#111;color:#fff;font:16px/1.4 -apple-system,system-ui,sans-serif}.cam{position:relative;background:#000}#v{display:block;width:100%;height:46vh;object-fit:cover}.cam.off{display:none}
+.aim{position:absolute;left:50%;top:50%;width:52vw;max-width:40vh;aspect-ratio:1;transform:translate(-50%,-50%);border:4px solid rgba(255,255,255,.9);border-radius:16px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
+#msg{padding:14px 16px;font-weight:700;font-size:17px;min-height:50px;background:#333}#msg.ok{background:#14804a}#msg.warn{background:#a66300}#msg.err{background:#c62828}
+#ctx{padding:8px 16px;color:#ddd;font-size:14px;min-height:20px}#code{display:none;margin:0 16px 8px;padding:12px;border-radius:12px;background:#fff;color:#111;font:700 22px ui-monospace,monospace;text-align:center;letter-spacing:.08em}
+.bar{display:flex;flex-direction:column;gap:10px;padding:10px 16px 28px}.b{position:relative;overflow:hidden;min-height:58px;border:0;border-radius:14px;font:700 18px -apple-system,system-ui,sans-serif;background:#fff;color:#111;display:flex;align-items:center;justify-content:center;text-align:center}
+.b.big{background:#14804a;color:#fff;min-height:72px;font-size:20px}.b input{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:200px;cursor:pointer}.help{padding:0 16px;color:#bbb;font-size:14px}</style></head>
+<body><div class="cam" id="camBox"><video id="v" playsinline muted autoplay></video><div class="aim"></div></div><div id="msg">Démarrage de la caméra…</div><div id="ctx"></div><div id="code"></div>
+<div class="bar"><label class="b" id="phl">📸 Prendre l'étiquette en photo<input type="file" accept="image/jpeg,image/png,image/heic,image/heif,image/webp" capture="environment" id="ph"></label><button class="b" id="fin">Terminé</button></div>
+<p class="help">Photo : vise l'étiquette de près (10 à 15 cm), bien droite, avec de la lumière. Une photo = une pièce.</p>
+<script src="zxing.min.js"></script><script src="jsQR.js"></script>
+<script>
+var v = document.getElementById("v"), msg = document.getElementById("msg"), ctx = document.getElementById("ctx"), codeBox = document.getElementById("code"), last = "", lastAt = 0, st = null, det = null, ac = null, camOk = false;
+var host = window.opener || (window.parent !== window ? window.parent : null);
+function show(c, t){ msg.className = c; msg.textContent = t; }
+function beep(ok){ try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); var o = ac.createOscillator(), g = ac.createGain(); o.type = "square"; o.frequency.value = ok ? 1400 : 320; g.gain.value = 0.08; o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + (ok ? 0.08 : 0.35)); } catch(e){} try { if (navigator.vibrate) navigator.vibrate(ok ? 60 : [150, 80, 150]); } catch(e){} }
+function res(r){ show(r.ok ? (r.warn ? "warn" : "ok") : "err", r.msg || "?"); ctx.textContent = r.ctx || ""; codeBox.style.display = "none"; beep(r.ok); }
+var waitT = null;
+function send(t, photo){ var now = Date.now(); if (!photo && t === last && now - lastAt < 2500) return; last = t; lastAt = now; var r = null;
+  try { r = host && host.__sneakScan ? host.__sneakScan(t) : null; } catch(e){ r = null; }
+  if (r){ res(r); return; }
+  var sent = false; try { if (host){ host.postMessage({sneakScan:t}, "*"); sent = true; } } catch(e){}
+  clearTimeout(waitT);
+  if (sent){ show("warn", "Code lu, envoi à l'appli…"); waitT = setTimeout(function(){ noApp(t); }, 3000); } else noApp(t); }
+function noApp(t){ show("warn", "Code lu. L'appli ne répond pas : tape ce code dans le champ du scanner de l'appli."); codeBox.textContent = t; codeBox.style.display = "block"; beep(true); }
+window.addEventListener("message", function(e){ if (e.data && e.data.sneakScanRes){ clearTimeout(waitT); res(e.data.sneakScanRes); } });
+var c = document.createElement("canvas"), g = c.getContext("2d", {willReadFrequently:true});
+function zx(hard){ var Z = window.ZXing; if (!Z) return ""; try { var d = g.getImageData(0, 0, c.width, c.height).data, n = c.width * c.height, lum = new Uint8ClampedArray(n);
+  for (var i = 0, j = 0; j < n; i += 4, j++) lum[j] = (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000;
+  var bm = new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.RGBLuminanceSource(lum, c.width, c.height)));
+  if (hard){ var h = new Map(); h.set(Z.DecodeHintType.TRY_HARDER, true); var r = new Z.MultiFormatReader(); r.setHints(h); return r.decode(bm).getText(); }
+  return new Z.QRCodeReader().decode(bm).getText(); } catch(e){ return ""; } }
+var flip = 0;
+function tick(){ if (!st) return;
+  if (v.readyState >= 2 && v.videoWidth){
+    if (det){ det.detect(v).then(function(r){ if (r && r[0]) send(r[0].rawValue); }).catch(function(){}).then(function(){ setTimeout(tick, 120); }); return; }
+    var w = v.videoWidth, h = v.videoHeight, s = Math.min(w, h) * (flip++ % 2 ? 0.9 : 0.6), D = 520; c.width = D; c.height = D; g.drawImage(v, (w - s) / 2, (h - s) / 2, s, s, 0, 0, D, D);
+    var t = zx(false); if (t) send(t); }
+  setTimeout(tick, 90); }
+function noCam(t){ if (camOk) return; document.getElementById("camBox").className = "cam off"; document.getElementById("phl").className = "b big"; show("warn", t); }
+function start(){
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ noCam("Pas de caméra en direct ici : touche le bouton vert « Prendre l'étiquette en photo »."); return; }
+  var to = setTimeout(function(){ noCam("La caméra en direct ne démarre pas sur ce téléphone. Touche le bouton vert « Prendre l'étiquette en photo » : l'appareil photo s'ouvre."); }, 4500);
+  navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}, width:{ideal:1280}, height:{ideal:720}}, audio:false}).then(function(s){
+    clearTimeout(to); if (!document.getElementById("camBox").className.match(/off/)) {} st = s; camOk = true; document.getElementById("camBox").className = "cam"; document.getElementById("phl").className = "b";
+    v.srcObject = s; var p = v.play(); if (p && p.catch) p.catch(function(){}); show("", "Vise l'étiquette : la lecture est automatique."); tick();
+  }).catch(function(e){ clearTimeout(to); noCam((e && e.name === "NotAllowedError") ? "Caméra refusée. Touche le bouton vert « Prendre l'étiquette en photo »." : "Caméra en direct impossible ici. Touche le bouton vert « Prendre l'étiquette en photo »."); }); }
+try { if ("BarcodeDetector" in window) BarcodeDetector.getSupportedFormats().then(function(f){ if (f.indexOf("qr_code") >= 0) det = new BarcodeDetector({formats:["qr_code"]}); }).catch(function(){}); } catch(e){}
+var qrPhotoCore = function qrPhotoCore(img, Z, J){
+  var W = img.naturalWidth || img.width, H = img.naturalHeight || img.height, m = Math.min(W, H), regs = [[0, 0, W, H]], f, i, j, s;
+  var c = document.createElement("canvas"), g = c.getContext("2d", {willReadFrequently:true});
+  [0.75, 0.55, 0.4].forEach(function(f){ regs.push([(W - m * f) / 2, (H - m * f) / 2, m * f, m * f]); });
+  [0.55, 0.4, 0.28].forEach(function(f){ var s = m * f, n = f < 0.3 ? 4 : 3; for (var i = 0; i < n; i++) for (var j = 0; j < n; j++) regs.push([(W - s) * i / (n - 1), (H - s) * j / (n - 1), s, s]); });
+  function zx(d, w, h){ if (!Z) return ""; var lum = new Uint8ClampedArray(w * h); for (var a = 0, b = 0; b < lum.length; a += 4, b++) lum[b] = (d[a] * 299 + d[a + 1] * 587 + d[a + 2] * 114) / 1000;
+    try { var hint = new Map(); hint.set(Z.DecodeHintType.TRY_HARDER, true); var r = new Z.MultiFormatReader(); r.setHints(hint);
+      return r.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.RGBLuminanceSource(lum, w, h)))).getText(); } catch(e){ return ""; } }
+  for (i = 0; i < regs.length; i++){ var R = regs[i];
+    var sizes = i === 0 ? [1400, 900, 2000] : [900, 1400];
+    for (j = 0; j < sizes.length; j++){ var k = Math.min(1, sizes[j] / Math.max(R[2], R[3])), w = Math.max(1, Math.round(R[2] * k)), h = Math.max(1, Math.round(R[3] * k));
+      if (j && k === 1) break;
+      c.width = w; c.height = h; g.drawImage(img, R[0], R[1], R[2], R[3], 0, 0, w, h); var d = g.getImageData(0, 0, w, h).data;
+      if (J){ try { var q = J(d, w, h, {inversionAttempts:"attemptBoth"}); if (q && q.data) return {t:q.data, how:"jsQR " + i + "/" + sizes[j]}; } catch(e){} }
+      var t = zx(d, w, h); if (t) return {t:t, how:"ZXing " + i + "/" + sizes[j]}; } }
+  for (i = 1; i < regs.length; i++){ var R2 = regs[i], k2 = Math.min(1, 900 / R2[2]), w2 = Math.max(1, Math.round(R2[2] * k2)), h2 = Math.max(1, Math.round(R2[3] * k2)); // 2e passe : photo floue, image rendue plus nette
+    c.width = w2; c.height = h2; g.drawImage(img, R2[0], R2[1], R2[2], R2[3], 0, 0, w2, h2); var im = g.getImageData(0, 0, w2, h2), d2 = im.data, L2 = new Float32Array(w2 * h2), x, y, p;
+    for (p = 0; p < L2.length; p++) L2[p] = d2[p * 4] * 0.299 + d2[p * 4 + 1] * 0.587 + d2[p * 4 + 2] * 0.114;
+    for (y = 2; y < h2 - 2; y++) for (x = 2; x < w2 - 2; x++){ p = y * w2 + x; var bl = (L2[p - 2] + L2[p + 2] + L2[p - 2 * w2] + L2[p + 2 * w2] + L2[p - 1] + L2[p + 1] + L2[p - w2] + L2[p + w2]) / 8, v2 = L2[p] + 2.2 * (L2[p] - bl); v2 = v2 < 0 ? 0 : v2 > 255 ? 255 : v2; d2[p * 4] = d2[p * 4 + 1] = d2[p * 4 + 2] = v2; }
+    if (J){ try { var q2 = J(d2, w2, h2, {inversionAttempts:"dontInvert"}); if (q2 && q2.data) return {t:q2.data, how:"jsQR net " + i}; } catch(e){} }
+    var t2 = zx(d2, w2, h2); if (t2) return {t:t2, how:"ZXing net " + i}; }
+  return {t:"", how:""};
+};
+function decodeImg(img){ return qrPhotoCore(img, window.ZXing, window.jsQR).t; }
+document.getElementById("ph").onchange = function(e){ var f = e.target.files && e.target.files[0]; if (!f) return; show("", "Lecture de la photo…");
+  var url = URL.createObjectURL(f), img = new Image();
+  img.onload = function(){ setTimeout(function(){ var t = ""; if (!window.ZXing){ show("err", "Le lecteur de QR code n'a pas pu se charger (connexion ?). Réessaie."); return; }
+      t = decodeImg(img); e.target.value = "";
+      if (t){ send(t, true); return; }
+      if (det){ det.detect(img).then(function(r){ if (r && r[0]) send(r[0].rawValue, true); else { show("err", "Aucun QR code lu sur la photo : rapproche-toi (10 à 15 cm), bien à plat, avec de la lumière."); beep(false); } }); return; }
+      show("err", "Aucun QR code lu sur la photo : rapproche-toi (10 à 15 cm), bien à plat, avec de la lumière."); beep(false); }, 30); };
+  img.onerror = function(){ e.target.value = ""; show("err", "Photo illisible : réessaie (format JPEG)."); }; img.src = url; };
+document.getElementById("fin").onclick = function(){ if (st) st.getTracks().forEach(function(t){ t.stop(); }); st = null; try { window.close(); } catch(e){} if (window.parent !== window) try { window.parent.__scanPopupClose && window.parent.__scanPopupClose(); } catch(e){} };
+start();
+</script></body></html>
