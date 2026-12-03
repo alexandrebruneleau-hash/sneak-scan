@@ -30,12 +30,16 @@ function zx(hard){ var Z = window.ZXing; if (!Z) return ""; try { var d = g.getI
   var bm = new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.RGBLuminanceSource(lum, c.width, c.height)));
   if (hard){ var h = new Map(); h.set(Z.DecodeHintType.TRY_HARDER, true); var r = new Z.MultiFormatReader(); r.setHints(h); return r.decode(bm).getText(); }
   return new Z.QRCodeReader().decode(bm).getText(); } catch(e){ return ""; } }
+function zx1(){ var Z = window.ZXing; if (!Z) return ""; try { var d = g.getImageData(0, 0, c.width, c.height).data, n = c.width * c.height, lum = new Uint8ClampedArray(n);
+  for (var i = 0, j = 0; j < n; i += 4, j++) lum[j] = (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000;
+  var h = new Map(); h.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.EAN_13, Z.BarcodeFormat.EAN_8, Z.BarcodeFormat.UPC_A]); var r = new Z.MultiFormatReader(); r.setHints(h);
+  return r.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.RGBLuminanceSource(lum, c.width, c.height)))).getText(); } catch(e){ return ""; } }
 var flip = 0;
 function tick(){ if (!st) return;
   if (v.readyState >= 2 && v.videoWidth){
     if (det){ det.detect(v).then(function(r){ if (r && r[0]) send(r[0].rawValue); }).catch(function(){}).then(function(){ setTimeout(tick, 120); }); return; }
     var w = v.videoWidth, h = v.videoHeight, s = Math.min(w, h) * (flip++ % 2 ? 0.9 : 0.6), D = 520; c.width = D; c.height = D; g.drawImage(v, (w - s) / 2, (h - s) / 2, s, s, 0, 0, D, D);
-    var t = zx(false); if (t) send(t); }
+    var t = zx(false) || (flip % 2 ? zx1() : ""); if (t) send(t); }
   setTimeout(tick, 90); }
 function noCam(t){ if (camOk) return; document.getElementById("camBox").className = "cam off"; document.getElementById("phl").className = "b big"; show("warn", t); }
 function start(){
@@ -45,7 +49,7 @@ function start(){
     clearTimeout(to); if (!document.getElementById("camBox").className.match(/off/)) {} st = s; camOk = true; document.getElementById("camBox").className = "cam"; document.getElementById("phl").className = "b";
     v.srcObject = s; var p = v.play(); if (p && p.catch) p.catch(function(){}); show("", "Vise l'étiquette : la lecture est automatique."); tick();
   }).catch(function(e){ clearTimeout(to); noCam((e && e.name === "NotAllowedError") ? "Caméra refusée. Touche le bouton vert « Prendre l'étiquette en photo »." : "Caméra en direct impossible ici. Touche le bouton vert « Prendre l'étiquette en photo »."); }); }
-try { if ("BarcodeDetector" in window) BarcodeDetector.getSupportedFormats().then(function(f){ if (f.indexOf("qr_code") >= 0) det = new BarcodeDetector({formats:["qr_code"]}); }).catch(function(){}); } catch(e){}
+try { if ("BarcodeDetector" in window) BarcodeDetector.getSupportedFormats().then(function(f){ if (f.indexOf("qr_code") >= 0) det = new BarcodeDetector({formats:["qr_code"].concat(["ean_13", "ean_8", "upc_a"].filter(function(x){ return f.indexOf(x) >= 0; }))}); }).catch(function(){}); } catch(e){}
 var qrPhotoCore = function qrPhotoCore(img, Z, J){
   var W = img.naturalWidth || img.width, H = img.naturalHeight || img.height, m = Math.min(W, H), regs = [[0, 0, W, H]], f, i, j, s;
   var c = document.createElement("canvas"), g = c.getContext("2d", {willReadFrequently:true});
