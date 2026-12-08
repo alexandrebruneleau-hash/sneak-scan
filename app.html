@@ -14,7 +14,7 @@ a.btn{display:block;margin-top:14px;background:#3164f4;color:#fff;border-radius:
 <body>
 <!-- Page « sans bandeau » de l'appli Sneaksphere : elle ne contient aucune donnée. L'adresse de l'appli (avec sa clé) est dans la partie
      après « # » du lien, qui n'est jamais envoyée à GitHub ; elle est gardée dans ce téléphone pour les ouvertures suivantes. -->
-<div id="wait"><div class="dot"></div><div>Ouverture de l'appli…</div></div>
+<div id="wait"><div class="dot"></div><div>Ouverture de l'appli…<br><small style="color:#6b7180">(jusqu'à 30 secondes la première fois)</small></div></div>
 <script>
 (function(){
   var KEY = "sneakAppUrl", u = "";
@@ -30,7 +30,7 @@ a.btn{display:block;margin-top:14px;background:#3164f4;color:#fff;border-radius:
     if (d.sneakApp === "reload") location.reload(); });
   setTimeout(function () { if (loaded) return;
     wait.innerHTML = '<div class="box"><b>L\'appli ne s\'ouvre pas ici.</b><br>Le script Google doit d\'abord être mis à jour une fois (sur le PC : Paramètres › « Copier le script », puis redéployer).<a class="btn" href="' + u.replace(/"/g, "") + '">Ouvrir l\'appli avec le bandeau Google</a></div>';
-    wait.style.display = "flex"; f.style.display = "none"; }, 25000);
+    wait.style.display = "flex"; }, 90000);
 })();
 </script>
 </body></html>
