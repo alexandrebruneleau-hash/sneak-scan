@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-title" content="Sneaksphere"><meta name="theme-color" content="#f6f7fa">
+<title>Sneaksphere</title>
+<style>
+html,body{margin:0;height:100%;background:#f6f7fa;font:16px/1.45 -apple-system,system-ui,sans-serif;color:#14161c}
+iframe{position:fixed;inset:0;width:100%;height:100%;border:0;display:block;background:#f6f7fa}
+#wait{position:fixed;inset:0;z-index:2;background:#f6f7fa;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}
+.dot{width:34px;height:34px;border-radius:50%;border:4px solid #dfe3ea;border-top-color:#3164f4;animation:r 1s linear infinite}@keyframes r{to{transform:rotate(360deg)}}
+.box{max-width:420px;background:#fff;border-radius:18px;padding:20px;box-shadow:0 1px 3px rgba(20,25,40,.1)}
+a.btn{display:block;margin-top:14px;background:#3164f4;color:#fff;border-radius:14px;padding:14px;text-decoration:none;font-weight:700}
+</style></head>
+<body>
+<!-- Page « sans bandeau » de l'appli Sneaksphere : elle ne contient aucune donnée. L'adresse de l'appli (avec sa clé) est dans la partie
+     après « # » du lien, qui n'est jamais envoyée à GitHub ; elle est gardée dans ce téléphone pour les ouvertures suivantes. -->
+<div id="wait"><div class="dot"></div><div>Ouverture de l'appli…</div></div>
+<script>
+(function(){
+  var KEY = "sneakAppUrl", u = "";
+  try { u = decodeURIComponent(location.hash.slice(1)); } catch (e) { u = ""; }
+  try { if (u) { localStorage.setItem(KEY, u); } else u = localStorage.getItem(KEY) || ""; } catch (e) {}
+  var ok = /^https:\/\/script\.google\.com\/[^\s"'<>]+[?&]m=[^\s"'<>&]+$/.test(u);
+  var wait = document.getElementById("wait");
+  if (!ok) { wait.innerHTML = '<div class="box"><b>Lien incomplet.</b><br>Sur le PC : Paramètres › Appli téléphone › copie le « lien sans bandeau » et ouvre-le sur ce téléphone.</div>'; return; }
+  var f = document.createElement("iframe"); f.allow = "camera; clipboard-read; clipboard-write; bluetooth"; f.src = u; document.body.appendChild(f);
+  var loaded = false;
+  window.addEventListener("message", function (e) { var d = e.data || {};
+    if (d.sneakApp === "ok") { loaded = true; wait.style.display = "none"; }
+    if (d.sneakApp === "reload") location.reload(); });
+  setTimeout(function () { if (loaded) return;
+    wait.innerHTML = '<div class="box"><b>L\'appli ne s\'ouvre pas ici.</b><br>Le script Google doit d\'abord être mis à jour une fois (sur le PC : Paramètres › « Copier le script », puis redéployer).<a class="btn" href="' + u.replace(/"/g, "") + '">Ouvrir l\'appli avec le bandeau Google</a></div>';
+    wait.style.display = "flex"; f.style.display = "none"; }, 25000);
+})();
+</script>
+</body></html>

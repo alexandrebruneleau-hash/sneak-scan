@@ -1,53 +1,93 @@
 <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Scanner</title>
-<style>html,body{margin:0;background:#111;color:#fff;font:16px/1.4 -apple-system,system-ui,sans-serif}.cam{position:relative;background:#000}#v{display:block;width:100%;height:46vh;object-fit:cover}.cam.off{display:none}
-.aim{position:absolute;left:50%;top:50%;width:52vw;max-width:40vh;aspect-ratio:1;transform:translate(-50%,-50%);border:4px solid rgba(255,255,255,.9);border-radius:16px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
-#msg{padding:14px 16px;font-weight:700;font-size:17px;min-height:50px;background:#333}#msg.ok{background:#14804a}#msg.warn{background:#a66300}#msg.err{background:#c62828}
-#ctx{padding:8px 16px;color:#ddd;font-size:14px;min-height:20px}#code{display:none;margin:0 16px 8px;padding:12px;border-radius:12px;background:#fff;color:#111;font:700 22px ui-monospace,monospace;text-align:center;letter-spacing:.08em}
-.bar{display:flex;flex-direction:column;gap:10px;padding:10px 16px 28px}.b{position:relative;overflow:hidden;min-height:58px;border:0;border-radius:14px;font:700 18px -apple-system,system-ui,sans-serif;background:#fff;color:#111;display:flex;align-items:center;justify-content:center;text-align:center}
-.b.big{background:#14804a;color:#fff;min-height:72px;font-size:20px}.b input{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:200px;cursor:pointer}.help{padding:0 16px;color:#bbb;font-size:14px}</style></head>
-<body><div class="cam" id="camBox"><video id="v" playsinline muted autoplay></video><div class="aim"></div></div><div id="msg">Démarrage de la caméra…</div><div id="ctx"></div><div id="code"></div>
-<div class="bar"><label class="b" id="phl">📸 Prendre l'étiquette en photo<input type="file" accept="image/jpeg,image/png,image/heic,image/heif,image/webp" capture="environment" id="ph"></label><button class="b" id="fin">Terminé</button></div>
-<p class="help">Photo : vise l'étiquette de près (10 à 15 cm), bien droite, avec de la lumière. Une photo = une pièce.</p>
+<style>html,body{margin:0;background:#0d0f14;color:#fff;font:16px/1.4 -apple-system,system-ui,sans-serif;-webkit-text-size-adjust:100%}*{box-sizing:border-box}
+#top{position:absolute;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px}
+#x{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.2);color:#fff;font-size:22px}
+#tt{flex:1;min-width:0;text-align:center;padding-right:54px}#tt b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#tt small{display:block;font-size:13px;opacity:.8}
+.cam{position:relative;background:#000;height:42vh;min-height:230px;overflow:hidden}#v{display:block;width:100%;height:100%;object-fit:cover}.cam.off #v{display:none}.cam.off{height:120px;min-height:0}
+.aim{position:absolute;left:50%;top:54%;width:46vw;max-width:30vh;aspect-ratio:1;transform:translate(-50%,-50%);border:4px solid rgba(255,255,255,.92);border-radius:22px;box-shadow:0 0 0 999px rgba(0,0,0,.3)}.cam.off .aim{display:none}
+.save{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);white-space:nowrap;display:flex;align-items:center;gap:7px;border:0;border-radius:99px;padding:7px 13px;font:650 13.5px -apple-system,system-ui,sans-serif}
+.save i{width:9px;height:9px;border-radius:50%;background:currentColor}.save.ok{background:#e3f6ea;color:#127a3c}.save.wait{background:#fff1dc;color:#a35b00}.save.err{background:#fde6e6;color:#b42318}.save.none{display:none}
+#panel{background:#fff;color:#14161c;border-radius:24px 24px 0 0;margin-top:-18px;position:relative;padding:16px 16px calc(24px + env(safe-area-inset-bottom));min-height:58vh}
+#msg{display:flex;align-items:center;gap:10px;border-radius:14px;padding:12px 14px;font-weight:700;font-size:16px;background:#f2f3f7;color:#2b2f3a}
+#msg.ok{background:#e3f6ea;color:#127a3c}#msg.warn{background:#fff1dc;color:#a35b00}#msg.err{background:#fde6e6;color:#b42318}
+#card{display:none;margin:14px 2px 4px}#card .pc{font-size:24px;font-weight:800;letter-spacing:-.3px}#card .pn{font-size:16px;font-weight:600;margin-top:2px}#card .pt{font-size:14px;color:#5c6270;margin-top:3px}#card .pw{font-size:13px;color:#a35b00;margin-top:4px}
+.btn{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;border:0;border-radius:16px;font:700 16px -apple-system,system-ui,sans-serif;min-height:52px;background:#eef1f7;color:#1f2a44;position:relative;overflow:hidden;text-align:center;padding:8px 12px}
+.btn small{display:block;font-size:13px;font-weight:500;opacity:.9;margin-top:2px}.big{background:#129447;color:#fff;min-height:74px;font-size:20px;margin-top:14px}.big.wn{background:#7b3fe4}
+.row{display:flex;gap:8px;margin-top:9px}.row .btn{flex:1}.hide{display:none!important}
+#choose .btn{margin-top:8px;align-items:flex-start;text-align:left}#choose .btn small{opacity:.7}
+#todo{margin-top:14px;font-size:14px;color:#4a5060}#todo b{color:#14161c}#todo div{padding:3px 0}
+.phl{margin-top:12px;background:#f2f3f7;font-size:15px;min-height:48px}.phl input{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:200px}.phl.big2{background:#129447;color:#fff;min-height:74px;font-size:19px}
+#code{display:none;margin-top:10px;padding:12px;border-radius:12px;background:#14161c;color:#fff;font:700 22px ui-monospace,monospace;text-align:center;letter-spacing:.08em}
+.help{color:#6b7180;font-size:13px;margin:10px 2px 0}</style></head>
+<body><div id="top"><button id="x" aria-label="Fermer">✕</button><div id="tt"><b id="title">Scanner</b><small id="sub"></small></div></div>
+<div class="cam" id="camBox"><video id="v" playsinline muted autoplay></video><div class="aim"></div><button class="save none" id="save"><i></i><span></span></button></div>
+<div id="panel"><div id="msg">Démarrage de la caméra…</div>
+<div id="card"><div class="pc" id="pc"></div><div class="pn" id="pn"></div><div class="pt" id="pt"></div><div class="pw" id="pw"></div></div>
+<div id="choose"></div>
+<button class="btn big hide" id="ok">Valider · suivant<small id="oknext"></small></button>
+<div class="row hide" id="acts"><button class="btn" id="chg">↶ Changer la pièce</button><button class="btn" id="und">Annuler ce scan</button></div>
+<button class="btn hide" id="keep" style="margin-top:9px">Garder la pièce d'avant</button>
+<div id="todo"></div><div id="code"></div>
+<label class="btn phl" id="phl">📸 Prendre l'étiquette en photo<input type="file" accept="image/jpeg,image/png,image/heic,image/heif,image/webp" capture="environment" id="ph"></label>
+<p class="help">Chaque pièce lue est enregistrée tout de suite. Tu peux fermer avec la croix à tout moment : rien n'est perdu.</p></div>
 <script src="zxing.min.js"></script><script src="jsQR.js"></script>
 <script>
-var v = document.getElementById("v"), msg = document.getElementById("msg"), ctx = document.getElementById("ctx"), codeBox = document.getElementById("code"), last = "", lastAt = 0, st = null, det = null, ac = null, camOk = false;
+var v = document.getElementById("v"), st = null, det = null, ac = null, camOk = false, paused = false, lastOk = "", last = "", lastAt = 0, waitT = null, curKind = "", isWn = false;
 var host = window.opener || (window.parent !== window ? window.parent : null);
-function show(c, t){ msg.className = c; msg.textContent = t; }
+function $(i){ return document.getElementById(i); }
+function show(c, t){ var m = $("msg"); m.className = c; m.textContent = t; }
+function vis(id, on){ $(id).className = $(id).className.replace(/ ?hide/g, "") + (on ? "" : " hide"); }
 function beep(ok){ try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); var o = ac.createOscillator(), g = ac.createGain(); o.type = "square"; o.frequency.value = ok ? 1400 : 320; g.gain.value = 0.08; o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + (ok ? 0.08 : 0.35)); } catch(e){} try { if (navigator.vibrate) navigator.vibrate(ok ? 60 : [150, 80, 150]); } catch(e){} }
-function res(r){ show(r.ok ? (r.warn ? "warn" : "ok") : "err", r.msg || "?"); ctx.textContent = r.ctx || ""; codeBox.style.display = "none"; beep(r.ok); }
-var waitT = null;
-function send(t, photo){ var now = Date.now(); if (!photo && t === last && now - lastAt < 2500) return; last = t; lastAt = now; var r = null;
-  try { r = host && host.__sneakScan ? host.__sneakScan(t) : null; } catch(e){ r = null; }
-  if (r){ res(r); return; }
-  var sent = false; try { if (host){ host.postMessage({sneakScan:t}, "*"); sent = true; } } catch(e){}
-  clearTimeout(waitT);
-  if (sent){ show("warn", "Code lu, envoi à l'appli…"); waitT = setTimeout(function(){ noApp(t); }, 3000); } else noApp(t); }
-function noApp(t){ show("warn", "Code lu. L'appli ne répond pas : tape ce code dans le champ du scanner de l'appli."); codeBox.textContent = t; codeBox.style.display = "block"; beep(true); }
-window.addEventListener("message", function(e){ if (e.data && e.data.sneakScanRes){ clearTimeout(waitT); res(e.data.sneakScanRes); } });
+function saveShow(s){ var b = $("save"); if (!s){ b.className = "save none"; return; } b.className = "save " + s.st; b.lastChild.textContent = s.t; }
+function head(r){ if (r.title != null) $("title").textContent = r.title; if (r.sub != null) $("sub").textContent = r.sub; if (r.save) saveShow(r.save); if (r.wn != null) isWn = !!r.wn;
+  if (r.todo){ var h = ""; for (var i = 0; i < r.todo.length; i++){ var d = document.createElement("div"); d.textContent = r.todo[i]; h += d.outerHTML; } $("todo").innerHTML = h; } }
+function panel(kind){ curKind = kind; var res = kind === "ok" || kind === "warn" || kind === "fiche" || kind === "end";
+  $("card").style.display = res && kind !== "end" ? "block" : "none"; vis("ok", res); vis("acts", kind === "ok" || kind === "warn"); $("ok").className = "btn big" + (isWn ? " wn" : "") + (res ? "" : " hide");
+  if (kind !== "choose") $("choose").innerHTML = ""; paused = kind === "ok" || kind === "warn" || kind === "choose" || kind === "fiche" || kind === "end"; }
+function res(r){
+  if (!r) return; clearTimeout(waitT);
+  if (r.v !== 2){ show(r.ok ? (r.warn ? "warn" : "ok") : "err", r.msg || "?"); $("sub").textContent = r.ctx || ""; $("code").style.display = "none"; beep(r.ok); return; }
+  head(r); if (r.kind === "state") return;
+  $("code").style.display = "none";
+  if (r.kind === "closed"){ show("err", r.msg); panel("err"); return; }
+  if (r.piece){ $("pc").textContent = r.piece.code; $("pn").textContent = r.piece.name; $("pt").textContent = r.piece.to || ""; $("pw").textContent = r.piece.warn || ""; }
+  $("ok").firstChild.textContent = r.okLbl || "Valider · suivant"; $("oknext").textContent = r.next || "";
+  vis("keep", r.kind === "replace" || !!r.replacing);
+  if (r.kind === "choose"){ var c = $("choose"); c.innerHTML = ""; (r.choose || []).forEach(function(x){ var b = document.createElement("button"); b.className = "btn"; b.textContent = x.label; var s = document.createElement("small"); s.textContent = x.sub || ""; b.appendChild(s); b.onclick = function(){ cmd("pick", x.k); }; c.appendChild(b); }); }
+  if (r.kind === "ok" || r.kind === "warn") beep(true); else if (r.kind === "err") beep(false); else if (r.kind === "choose") beep(true);
+  show(r.kind === "ok" || r.kind === "end" ? "ok" : r.kind === "warn" || r.kind === "choose" || r.kind === "replace" ? "warn" : r.kind === "err" ? "err" : "", r.msg || "");
+  panel(r.kind);
+}
+function call(m){ var r = null;
+  try { if (host && m.sneakScan != null && host.__sneakScan) r = host.__sneakScan(m.sneakScan); else if (host && m.sneakCmd && host.__sneakScanCmd) r = host.__sneakScanCmd(m.sneakCmd, m.k); } catch(e){ r = null; }
+  if (r){ res(r); return true; }
+  try { if (host){ host.postMessage(m, "*"); return true; } } catch(e){}
+  return false; }
+function cmd(c, k){ call({sneakCmd:c, k:k}); }
+function send(t, photo){ var now = Date.now(); if (!photo && (paused || t === lastOk || (t === last && now - lastAt < 2500))) return; last = t; lastAt = now;
+  if (!call({sneakScan:t})){ noApp(t); return; } if (!(host && host.__sneakScan)){ show("warn", "Code lu, envoi à l'appli…"); waitT = setTimeout(function(){ noApp(t); }, 4000); } }
+function noApp(t){ show("warn", "Code lu. L'appli ne répond pas : tape ce code dans le champ du scanner de l'appli."); $("code").textContent = t; $("code").style.display = "block"; beep(true); }
+window.addEventListener("message", function(e){ if (e.data && e.data.sneakScanRes){ var r = e.data.sneakScanRes; if (r.v === 2 && (r.kind === "ok" || r.kind === "warn") && r.raw) lastOk = r.raw; res(r); } });
+var oldRes = res; res = function(r){ if (r && r.v === 2 && (r.kind === "ok" || r.kind === "warn") && r.raw) lastOk = r.raw; oldRes(r); };
 var c = document.createElement("canvas"), g = c.getContext("2d", {willReadFrequently:true});
-function zx(hard){ var Z = window.ZXing; if (!Z) return ""; try { var d = g.getImageData(0, 0, c.width, c.height).data, n = c.width * c.height, lum = new Uint8ClampedArray(n);
-  for (var i = 0, j = 0; j < n; i += 4, j++) lum[j] = (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000;
-  var bm = new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.RGBLuminanceSource(lum, c.width, c.height)));
-  if (hard){ var h = new Map(); h.set(Z.DecodeHintType.TRY_HARDER, true); var r = new Z.MultiFormatReader(); r.setHints(h); return r.decode(bm).getText(); }
-  return new Z.QRCodeReader().decode(bm).getText(); } catch(e){ return ""; } }
-function zx1(){ var Z = window.ZXing; if (!Z) return ""; try { var d = g.getImageData(0, 0, c.width, c.height).data, n = c.width * c.height, lum = new Uint8ClampedArray(n);
-  for (var i = 0, j = 0; j < n; i += 4, j++) lum[j] = (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000;
-  var h = new Map(); h.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.EAN_13, Z.BarcodeFormat.EAN_8, Z.BarcodeFormat.UPC_A]); var r = new Z.MultiFormatReader(); r.setHints(h);
-  return r.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.RGBLuminanceSource(lum, c.width, c.height)))).getText(); } catch(e){ return ""; } }
+function lum(){ var d = g.getImageData(0, 0, c.width, c.height).data, n = c.width * c.height, l = new Uint8ClampedArray(n); for (var i = 0, j = 0; j < n; i += 4, j++) l[j] = (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000; return l; }
+function zx(){ var Z = window.ZXing; if (!Z) return ""; try { return new Z.QRCodeReader().decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.RGBLuminanceSource(lum(), c.width, c.height)))).getText(); } catch(e){ return ""; } }
+function zx1(){ var Z = window.ZXing; if (!Z) return ""; try { var h = new Map(); h.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.EAN_13, Z.BarcodeFormat.EAN_8, Z.BarcodeFormat.UPC_A]); var r = new Z.MultiFormatReader(); r.setHints(h);
+  return r.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.RGBLuminanceSource(lum(), c.width, c.height)))).getText(); } catch(e){ return ""; } }
 var flip = 0;
 function tick(){ if (!st) return;
-  if (v.readyState >= 2 && v.videoWidth){
+  if (!paused && v.readyState >= 2 && v.videoWidth){
     if (det){ det.detect(v).then(function(r){ if (r && r[0]) send(r[0].rawValue); }).catch(function(){}).then(function(){ setTimeout(tick, 120); }); return; }
     var w = v.videoWidth, h = v.videoHeight, s = Math.min(w, h) * (flip++ % 2 ? 0.9 : 0.6), D = 520; c.width = D; c.height = D; g.drawImage(v, (w - s) / 2, (h - s) / 2, s, s, 0, 0, D, D);
-    var t = zx(false) || (flip % 2 ? zx1() : ""); if (t) send(t); }
+    var t = zx() || (flip % 2 ? zx1() : ""); if (t) send(t); }
   setTimeout(tick, 90); }
-function noCam(t){ if (camOk) return; document.getElementById("camBox").className = "cam off"; document.getElementById("phl").className = "b big"; show("warn", t); }
+function noCam(t){ if (camOk) return; $("camBox").className = "cam off"; $("phl").className = "btn phl big2"; show("warn", t); }
 function start(){
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ noCam("Pas de caméra en direct ici : touche le bouton vert « Prendre l'étiquette en photo »."); return; }
   var to = setTimeout(function(){ noCam("La caméra en direct ne démarre pas sur ce téléphone. Touche le bouton vert « Prendre l'étiquette en photo » : l'appareil photo s'ouvre."); }, 4500);
   navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}, width:{ideal:1280}, height:{ideal:720}}, audio:false}).then(function(s){
-    clearTimeout(to); if (!document.getElementById("camBox").className.match(/off/)) {} st = s; camOk = true; document.getElementById("camBox").className = "cam"; document.getElementById("phl").className = "b";
-    v.srcObject = s; var p = v.play(); if (p && p.catch) p.catch(function(){}); show("", "Vise l'étiquette : la lecture est automatique."); tick();
+    clearTimeout(to); st = s; camOk = true; $("camBox").className = "cam"; $("phl").className = "btn phl";
+    v.srcObject = s; var p = v.play(); if (p && p.catch) p.catch(function(){}); if (!curKind) show("", "Vise l'étiquette : la lecture est automatique."); tick();
   }).catch(function(e){ clearTimeout(to); noCam((e && e.name === "NotAllowedError") ? "Caméra refusée. Touche le bouton vert « Prendre l'étiquette en photo »." : "Caméra en direct impossible ici. Touche le bouton vert « Prendre l'étiquette en photo »."); }); }
 try { if ("BarcodeDetector" in window) BarcodeDetector.getSupportedFormats().then(function(f){ if (f.indexOf("qr_code") >= 0) det = new BarcodeDetector({formats:["qr_code"].concat(["ean_13", "ean_8", "upc_a"].filter(function(x){ return f.indexOf(x) >= 0; }))}); }).catch(function(){}); } catch(e){}
 var qrPhotoCore = function qrPhotoCore(img, Z, J){
@@ -74,14 +114,21 @@ var qrPhotoCore = function qrPhotoCore(img, Z, J){
   return {t:"", how:""};
 };
 function decodeImg(img){ return qrPhotoCore(img, window.ZXing, window.jsQR).t; }
-document.getElementById("ph").onchange = function(e){ var f = e.target.files && e.target.files[0]; if (!f) return; show("", "Lecture de la photo…");
+$("ph").onchange = function(e){ var f = e.target.files && e.target.files[0]; if (!f) return; show("", "Lecture de la photo…");
   var url = URL.createObjectURL(f), img = new Image();
   img.onload = function(){ setTimeout(function(){ var t = ""; if (!window.ZXing){ show("err", "Le lecteur de QR code n'a pas pu se charger (connexion ?). Réessaie."); return; }
       t = decodeImg(img); e.target.value = "";
-      if (t){ send(t, true); return; }
-      if (det){ det.detect(img).then(function(r){ if (r && r[0]) send(r[0].rawValue, true); else { show("err", "Aucun QR code lu sur la photo : rapproche-toi (10 à 15 cm), bien à plat, avec de la lumière."); beep(false); } }); return; }
+      if (t){ paused = false; send(t, true); return; }
+      if (det){ det.detect(img).then(function(r){ if (r && r[0]){ paused = false; send(r[0].rawValue, true); } else { show("err", "Aucun QR code lu sur la photo : rapproche-toi (10 à 15 cm), bien à plat, avec de la lumière."); beep(false); } }); return; }
       show("err", "Aucun QR code lu sur la photo : rapproche-toi (10 à 15 cm), bien à plat, avec de la lumière."); beep(false); }, 30); };
   img.onerror = function(){ e.target.value = ""; show("err", "Photo illisible : réessaie (format JPEG)."); }; img.src = url; };
-document.getElementById("fin").onclick = function(){ if (st) st.getTracks().forEach(function(t){ t.stop(); }); st = null; try { window.close(); } catch(e){} if (window.parent !== window) try { window.parent.__scanPopupClose && window.parent.__scanPopupClose(); } catch(e){} };
+$("ok").onclick = function(){ if (curKind === "end"){ fin(); return; } cmd("next"); };
+$("chg").onclick = function(){ cmd("change"); };
+$("keep").onclick = function(){ cmd("keep"); };
+$("und").onclick = function(){ if (confirm("Annuler ce scan ? La pièce redevient libre et la vente devra être scannée de nouveau.")){ lastOk = ""; cmd("undo"); } };
+function fin(){ try { cmd("close"); } catch(e){} if (st) st.getTracks().forEach(function(t){ t.stop(); }); st = null; try { window.close(); } catch(e){} if (window.parent !== window) try { window.parent.__scanPopupClose && window.parent.__scanPopupClose(); } catch(e){} }
+$("x").onclick = fin;
+$("save").onclick = function(){ cmd("retry"); };
+cmd("state"); setInterval(function(){ cmd("state"); }, 3000);
 start();
 </script></body></html>
