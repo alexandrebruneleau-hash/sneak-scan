@@ -17,22 +17,24 @@
 #choose .btn{margin-top:8px;align-items:flex-start;text-align:left}#choose .btn small{opacity:.7}
 #todo{margin-top:14px;font-size:14px;color:#4a5060}#todo b{color:#14161c}#todo div{padding:3px 0}
 .phl{margin-top:12px;background:#f2f3f7;font-size:15px;min-height:48px}.phl input{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:200px}.phl.big2{background:#129447;color:#fff;min-height:74px;font-size:19px}
+#tgt{display:none;margin:14px 2px 4px;font-size:19px;font-weight:700;line-height:1.3}#tgt small{display:block;font-size:13px;font-weight:500;color:#5c6270}
 #code{display:none;margin-top:10px;padding:12px;border-radius:12px;background:#14161c;color:#fff;font:700 22px ui-monospace,monospace;text-align:center;letter-spacing:.08em}
 .help{color:#6b7180;font-size:13px;margin:10px 2px 0}</style></head>
 <body><div id="top"><button id="x" aria-label="Fermer">✕</button><div id="tt"><b id="title">Scanner</b><small id="sub"></small></div></div>
 <div class="cam" id="camBox"><video id="v" playsinline muted autoplay></video><div class="aim"></div><button class="save none" id="save"><i></i><span></span></button></div>
 <div id="panel"><div id="msg">Démarrage de la caméra…</div>
 <div id="card"><div class="pc" id="pc"></div><div class="pn" id="pn"></div><div class="pt" id="pt"></div><div class="pw" id="pw"></div></div>
-<div id="choose"></div>
+<div id="tgt"></div><div id="choose"></div>
 <button class="btn big hide" id="ok">Valider · suivant<small id="oknext"></small></button>
-<div class="row hide" id="acts"><button class="btn" id="chg">↶ Changer la pièce</button><button class="btn" id="und">Annuler ce scan</button></div>
+<div class="row hide" id="acts"><button class="btn" id="chg">Changer la pièce</button><button class="btn" id="und">Annuler le scan</button></div>
 <button class="btn hide" id="keep" style="margin-top:9px">Garder la pièce d'avant</button>
+<button class="btn hide" id="skip" style="margin-top:9px">Passer cette vente sans scanner</button>
 <div id="todo"></div><div id="code"></div>
 <label class="btn phl" id="phl">📸 Prendre l'étiquette en photo<input type="file" accept="image/jpeg,image/png,image/heic,image/heif,image/webp" capture="environment" id="ph"></label>
 <p class="help">Chaque pièce lue est enregistrée tout de suite. Tu peux fermer avec la croix à tout moment : rien n'est perdu.</p></div>
 <script src="zxing.min.js"></script><script src="jsQR.js"></script>
 <script>
-var v = document.getElementById("v"), st = null, det = null, ac = null, camOk = false, paused = false, lastOk = "", last = "", lastAt = 0, waitT = null, curKind = "", isWn = false;
+var v = document.getElementById("v"), st = null, det = null, ac = null, camOk = false, paused = false, lastOk = "", last = "", lastAt = 0, waitT = null, curKind = "", isWn = false, tgtT = "", canSkip = false, lastOkAt = 0, wait = 0;
 var host = window.opener || (window.parent !== window ? window.parent : null);
 function $(i){ return document.getElementById(i); }
 function show(c, t){ var m = $("msg"); m.className = c; m.textContent = t; }
@@ -40,12 +42,15 @@ function vis(id, on){ $(id).className = $(id).className.replace(/ ?hide/g, "") +
 function beep(ok){ try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); var o = ac.createOscillator(), g = ac.createGain(); o.type = "square"; o.frequency.value = ok ? 1400 : 320; g.gain.value = 0.08; o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + (ok ? 0.08 : 0.35)); } catch(e){} try { if (navigator.vibrate) navigator.vibrate(ok ? 60 : [150, 80, 150]); } catch(e){} }
 function saveShow(s){ var b = $("save"); if (!s){ b.className = "save none"; return; } b.className = "save " + s.st; b.lastChild.textContent = s.t; }
 function head(r){ if (r.title != null) $("title").textContent = r.title; if (r.sub != null) $("sub").textContent = r.sub; if (r.save) saveShow(r.save); if (r.wn != null) isWn = !!r.wn;
+  if (r.title != null){ tgtT = r.tgt || ""; canSkip = !!r.skip; target(); }
   if (r.todo){ var h = ""; for (var i = 0; i < r.todo.length; i++){ var d = document.createElement("div"); d.textContent = r.todo[i]; h += d.outerHTML; } $("todo").innerHTML = h; } }
+function target(){ var on = !paused && !!tgtT && curKind !== "replace"; $("tgt").style.display = on ? "block" : "none"; $("tgt").innerHTML = ""; if (on){ var s = document.createElement("small"); s.textContent = "À scanner maintenant"; $("tgt").appendChild(s); $("tgt").appendChild(document.createTextNode(tgtT)); } vis("skip", !paused && canSkip && curKind !== "replace"); }
 function panel(kind){ curKind = kind; var res = kind === "ok" || kind === "warn" || kind === "fiche" || kind === "end";
   $("card").style.display = res && kind !== "end" ? "block" : "none"; vis("ok", res); vis("acts", kind === "ok" || kind === "warn"); $("ok").className = "btn big" + (isWn ? " wn" : "") + (res ? "" : " hide");
-  if (kind !== "choose") $("choose").innerHTML = ""; paused = kind === "ok" || kind === "warn" || kind === "choose" || kind === "fiche" || kind === "end"; }
+  if (kind !== "choose") $("choose").innerHTML = ""; $("phl").className = "btn phl" + (!camOk && !res ? " big2" : "");
+  paused = kind === "ok" || kind === "warn" || kind === "choose" || kind === "fiche" || kind === "end"; target(); }
 function res(r){
-  if (!r) return; clearTimeout(waitT);
+  if (!r) return; clearTimeout(waitT); if (r.kind !== "state") wait = 0;
   if (r.v !== 2){ show(r.ok ? (r.warn ? "warn" : "ok") : "err", r.msg || "?"); $("sub").textContent = r.ctx || ""; $("code").style.display = "none"; beep(r.ok); return; }
   head(r); if (r.kind === "state") return;
   $("code").style.display = "none";
@@ -64,11 +69,11 @@ function call(m){ var r = null;
   try { if (host){ host.postMessage(m, "*"); return true; } } catch(e){}
   return false; }
 function cmd(c, k){ call({sneakCmd:c, k:k}); }
-function send(t, photo){ var now = Date.now(); if (!photo && (paused || t === lastOk || (t === last && now - lastAt < 2500))) return; last = t; lastAt = now;
+function send(t, photo){ var now = Date.now(); if (!photo && t === lastOk && now - lastOkAt < 2000){ lastOkAt = now; return; } if (!photo && (paused || wait > now || (t === last && now - lastAt < 2500))) return; last = t; lastAt = now;
   if (!call({sneakScan:t})){ noApp(t); return; } if (!(host && host.__sneakScan)){ show("warn", "Code lu, envoi à l'appli…"); waitT = setTimeout(function(){ noApp(t); }, 4000); } }
 function noApp(t){ show("warn", "Code lu. L'appli ne répond pas : tape ce code dans le champ du scanner de l'appli."); $("code").textContent = t; $("code").style.display = "block"; beep(true); }
-window.addEventListener("message", function(e){ if (e.data && e.data.sneakScanRes){ var r = e.data.sneakScanRes; if (r.v === 2 && (r.kind === "ok" || r.kind === "warn") && r.raw) lastOk = r.raw; res(r); } });
-var oldRes = res; res = function(r){ if (r && r.v === 2 && (r.kind === "ok" || r.kind === "warn") && r.raw) lastOk = r.raw; oldRes(r); };
+window.addEventListener("message", function(e){ if (e.data && e.data.sneakScanRes){ var r = e.data.sneakScanRes; res(r); } });
+var oldRes = res; res = function(r){ if (r && r.v === 2 && (r.kind === "ok" || r.kind === "warn" || r.kind === "ready")){ if (r.kind !== "ready") lastOk = r.raw || last; lastOkAt = Date.now(); } oldRes(r); };
 var c = document.createElement("canvas"), g = c.getContext("2d", {willReadFrequently:true});
 function lum(){ var d = g.getImageData(0, 0, c.width, c.height).data, n = c.width * c.height, l = new Uint8ClampedArray(n); for (var i = 0, j = 0; j < n; i += 4, j++) l[j] = (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000; return l; }
 function zx(){ var Z = window.ZXing; if (!Z) return ""; try { return new Z.QRCodeReader().decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.RGBLuminanceSource(lum(), c.width, c.height)))).getText(); } catch(e){ return ""; } }
@@ -122,7 +127,8 @@ $("ph").onchange = function(e){ var f = e.target.files && e.target.files[0]; if 
       if (det){ det.detect(img).then(function(r){ if (r && r[0]){ paused = false; send(r[0].rawValue, true); } else { show("err", "Aucun QR code lu sur la photo : rapproche-toi (10 à 15 cm), bien à plat, avec de la lumière."); beep(false); } }); return; }
       show("err", "Aucun QR code lu sur la photo : rapproche-toi (10 à 15 cm), bien à plat, avec de la lumière."); beep(false); }, 30); };
   img.onerror = function(){ e.target.value = ""; show("err", "Photo illisible : réessaie (format JPEG)."); }; img.src = url; };
-$("ok").onclick = function(){ if (curKind === "end"){ fin(); return; } cmd("next"); };
+$("ok").onclick = function(){ if (curKind === "end"){ fin(); return; } var n = Date.now(); if (wait > n) return; wait = n + 5000; $("oknext").textContent = "Vente suivante…"; cmd("next"); };
+$("skip").onclick = function(){ var n = Date.now(); if (wait > n) return; wait = n + 5000; cmd("skip"); };
 $("chg").onclick = function(){ cmd("change"); };
 $("keep").onclick = function(){ cmd("keep"); };
 $("und").onclick = function(){ if (confirm("Annuler ce scan ? La pièce redevient libre et la vente devra être scannée de nouveau.")){ lastOk = ""; cmd("undo"); } };
